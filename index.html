@@ -221,9 +221,9 @@ function damage(rows){ const group=w.mode===2?!!s.boltGroup:s.group
  const batch=items.slice(i,i+100),tally=[]
  for(let n of batch){let last=tally.at(-1);if(last&&last.n===n)last.count++;else tally.push({n,count:1})}
  const cmd=(batch.length>1?'x'+batch.length+' ':'')+expr+(s.subtract&&b?(b>0?'-':'+')+Math.abs(b):'')
- const target=w.name+'　対象：'+tally.map(({n,count})=>n+'×'+count).join('、')
+ const target=w.name+'\n対象：'+tally.map(({n,count})=>n+'×'+count).join('、')
  const out=cmd+'\n'+target;all.push(out)
- html+='<div class="command"><div class="grow"><small class="accent">防護'+b+'</small><pre>'+esc(cmd)+'</pre>'+esc(target)+'</div>'+copyBtn(out)+'</div>'
+ html+='<div class="command"><div class="grow"><small class="accent">防護'+b+'</small><pre>'+esc(cmd)+'</pre>'+esc(target).replace('\n','<br>')+'</div>'+copyBtn(out)+'</div>'
  }
  }
  return html+(all.length?copyBtn(all.join('\n\n'),'すべてコピー','prime full gap'):'<p>ダメージ対象なし</p>')
