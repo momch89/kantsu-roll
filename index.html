@@ -36,6 +36,7 @@ header,.row,footer,.item,.command{display:flex;align-items:center;gap:10px;justi
 .vital:has(:checked) button{color:var(--a);background:color-mix(in srgb,var(--a) 12%,transparent);border-color:var(--a)}
 .roll .rollToggle{border:1px solid var(--a);color:var(--a);padding:8px 12px;font-size:14px;background:color-mix(in srgb,var(--a) 6%,transparent)}
 .fields .shared input{margin-top:6px}
+.item.pick{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--hands),clamp(68px,19vw,96px));gap:5px;padding-block:4px}.pick>span:first-child{overflow-wrap:anywhere}.pickCell{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;font-size:15px}.pickCell input{margin:0}.pick label{cursor:pointer}.pick label:has(:checked){background:color-mix(in srgb,var(--a) 12%,transparent);color:var(--a)}
 </style>
 <body><header><svg width="36" height="26" viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 13 13 2 24 13 13 24Z M16 13 27 2 38 13 27 24Z"/></svg><span class="grow">貫通処理どうにかしろ</span><small>SW2.5</small><button class="text" onclick="settings()" aria-label="設定">•••</button></header>
 <nav></nav><main></main><footer></footer><dialog id="pop"></dialog><div id="toast" hidden role="status"></div>
@@ -51,7 +52,7 @@ try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
 let c,w,timer,copies=[]
 function note(t){let el=$('#toast');el.hidden=false;el.textContent=t;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,1900)}
 function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{note('保存できません。ブラウザの設定をご確認ください')}}
-function reset(){s.subtract=undefined;s.boltGroup=false;s.log='';s.adjust={};s.effects={};s.split={}}
+function reset(){s.subtract=undefined;s.boltGroup=false;s.log='';s.manual={};s.adjust={};s.effects={};s.split={}}
 function go(i){if(i===4&&s.step!==4&&w.mode===2)s.boltGroup=false;s.step=i;render();scrollTo(0,0)}
 function btn(t,fn,cl='',extra=''){return '<button class="'+cl+'" onclick="'+fn+'" '+extra+'>'+t+'</button>'}
 function check(val,fn,label){return '<input type="checkbox" aria-label="'+esc(label)+'" '+(val?'checked':'')+' onchange="'+fn+'">'}
@@ -221,7 +222,7 @@ function parseLog(){
  if(!active().length&&s.parts.some(p=>p.dead&&!p.off))return {error:'生存している部位がありません。③で復帰できます。'}
  if(!active().length||active().some(p=>!p.n.trim()))return {error:'②で部位名を入力してください'}
  let lines=[]
- if(n){
+ if(n&&s.log.trim()){
  const log=s.log.normalize('NFKC').replaceAll('、',',')
  for(const m of log.matchAll(/(\d+)B6\s*<\s*4\s*\)?\s*>\s*([\d, \t]+)/gi)){
  if(+m[1]!==n)return {error:'判定数が違います。'+n+'部位分の結果を貼り付けてください'}
@@ -232,9 +233,9 @@ function parseLog(){
  }
  let i=0
  const rows=active().map((p,id)=>{
- const dice=Array.from({length:r},(_,j)=>p.f?0:lines[j][i])
+ const dice=Array.from({length:r},(_,j)=>p.f?0:(lines[j]?.[i]??null))
  if(!p.f)i++
- const hands=dice.flatMap((x,j)=>x<4?[j]:[])
+ const hands=dice.flatMap((x,j)=>(s.manual?.[id+"-"+j]??(x!==null&&x<4))?[j]:[])
  return {p,id,dice,hands,max:hands.length?(w.mode===2?4:hands.length):0}
  })
  return {rows}
@@ -253,12 +254,37 @@ function targetRow(p,i){
 }
 function third(){
  const list=randomParts(),n=list.length,cmd=(dual()?'x2 ':'')+n+'B6<4'
- return '<div class="row gap"><h2>確定巻き込み</h2><span class="accent">'+(active().length-n)+'件選択</span></div>'+s.parts.map(targetRow).join('')+(n?'<p class="sub">判定順　'+esc(list.map(p=>p.n).join(' → '))+'</p><div class="command"><code>'+esc(cmd)+'</code>'+copyBtn(cmd)+'</div><div class="row gap"><label for="log">ココフォリアの結果を貼り付け</label>'+btn('消去','reset();render()','text')+'</div>'+pasteButton('log')+'<textarea id="log" rows="'+(dual()?5:3)+'" placeholder="'+(dual()?'#1 右手、#2 左手の順に2回分':'判定ログまたは出目の列')+'" oninput="s.log=this.value;s.subtract=!w.magic;s.adjust={};s.effects={};s.split={};save();validate()">'+esc(s.log)+'</textarea><small id="status"></small>':'<p>'+(active().length?'全員が確定対象です。判定なしで結果へ進めます。':s.parts.some(p=>p.dead&&!p.off)?'生存している部位がありません。':'②で部位を追加してください。')+'</p>')
+ return '<div class="row gap"><h2>確定巻き込み</h2><span class="accent">'+(active().length-n)+'件選択</span></div>'+s.parts.map(targetRow).join('')+(n?'<p class="sub">判定順　'+esc(list.map(p=>p.n).join(' → '))+'</p><div class="command"><code>'+esc(cmd)+'</code>'+copyBtn(cmd)+'</div><div class="row gap"><label for="log">ココフォリアの結果を貼り付け</label>'+btn('消去','reset();render()','text')+'</div>'+pasteButton('log')+'<textarea id="log" rows="'+(dual()?5:3)+'" placeholder="'+(dual()?'#1 右手、#2 左手の順に2回分':'判定ログまたは出目の列')+'" oninput="s.log=this.value;s.subtract=!w.magic;s.manual={};s.adjust={};s.effects={};s.split={};save();validate()">'+esc(s.log)+'</textarea><small id="status"></small>':'<p>'+(active().length?'全員が確定対象です。判定なしで結果へ進めます。':s.parts.some(p=>p.dead&&!p.off)?'生存している部位がありません。':'②で部位を追加してください。')+'</p>')
 }
-function validate(){if($('#status'))$('#status').textContent=s.log?(parseLog().error||'判定結果を読み取りました') :''}
+function validate(){if($('#status'))$('#status').textContent=s.log.trim()?(parseLog().error||'判定結果を読み取りました') :'空欄のまま進むと、④で手動選択できます。'}
 function result(rows){
  const names=Array.from({length:dual()?2:1},(_,j)=>(dual()?['右手：','左手：'][j]:'')+(rows.filter(a=>a.hands.includes(j)).map(a=>a.p.n).join(',')||'なし')).join('\n')
- return '<div class="row gap"><h2>巻き込み結果</h2>'+copyBtn(names,'結果をコピー')+'</div><div class="item sub"><span class="grow">部位</span>'+(dual()?'<span>右手　　　左手</span>':'出目')+'</div>'+rows.map(({p,dice,max})=>'<div class="item '+(max?'lit':'')+'"><span class="grow">'+esc(p.n)+'</span>'+dice.map(x=>'<span class="'+(x<4?'accent':'sub')+'">'+(x?x+(x<4?' 対象':' 対象外'):'確定')+'</span>').join('')+'</div>').join('')+'<pre class="gap">'+esc(names)+'</pre>'
+ const labels=dual()?['右手','左手']:['対象']
+ const undo=Object.keys(s.manual||{}).length?btn(s.log.trim()?'判定結果に戻す':'手動選択をリセット','undoManual()','text'):''
+ const list=rows.map(({p,id,dice,hands})=>{
+  const cells=dice.map((x,j)=>'<label class="pickCell">'+check(hands.includes(j),'setManual('+id+','+j+',this.checked)',p.n+' '+labels[j])+(x===null?'':x||'確定')+'</label>')
+  return '<div class="item pick"><span>'+esc(p.n)+'</span>'+cells.join('')+'</div>'
+ }).join('')
+ return '<div class="row gap"><h2>巻き込み結果</h2>'+copyBtn(names,'結果をコピー')+'</div><p class="sub">'+(s.log.trim()?'チェックで判定結果を修正できます。':'巻き込んだ部位をチェックしてください。')+'</p><div style="--hands:'+labels.length+'"><div class="item pick sub"><span>部位</span>'+labels.map(t=>'<span class="pickCell">'+t+'</span>').join('')+'</div>'+list+'</div>'+undo+'<pre class="gap">'+esc(names)+'</pre>'
+}
+function clearHit(id,key){
+ delete s.adjust[id]
+ delete s.effects?.[key]
+ delete s.split?.[key]
+ delete s.split?.[id]
+}
+function setManual(id,j,value){
+ const key=id+'-'+j,x=parseLog().rows[id].dice[j]
+ s.manual??={}
+ if(value===(x!==null&&x<4))delete s.manual[key]
+ else s.manual[key]=value
+ clearHit(id,key)
+ render()
+}
+function undoManual(){
+ for(const key of Object.keys(s.manual))clearHit(key.split('-')[0],key)
+ s.manual={}
+ render()
 }
 function adjust(id,num,hand){
  const row=parseLog().rows[id],a=s.adjust[id]??={hits:row.max,hand:row.hands[0]}
@@ -386,6 +412,7 @@ async function restore(file){
  if(!Array.isArray(v.chars)||!num(v.ci)||!v.chars[v.ci]||!v.chars.every(c=>str(c.name)&&num(c.wi)&&Array.isArray(c.weapons)&&c.weapons[c.wi]&&c.weapons.every(w=>str(w.name)&&str(w.k)&&str(w.k2)&&(num(w.d)||str(w.d))&&(num(w.d2)||str(w.d2))&&[0,1,2].includes(w.mode)))||!Array.isArray(v.parts)||!v.parts.every(p=>str(p.n)&&num(p.b)))throw Error()
  if(confirm('現在のデータを置き換えますか？')){s={chars:v.chars,ci:v.ci,parts:v.parts,subtract:!!v.subtract,group:!!v.group,log:str(v.log)?v.log:'',adjust:{},step:0}
  c=s.chars[s.ci];w=c.weapons[c.wi]
+ s.manual=Object.fromEntries(Object.entries(v.manual||{}).filter(([k,x])=>/^\d+-[01]$/.test(k)&&typeof x==='boolean'))
  for(const row of parseLog().rows||[]){
  const a=v.adjust?.[row.id]
  if(a&&num(a.hits)&&a.hits>=0&&a.hits<=row.max&&row.hands.includes(a.hand))s.adjust[row.id]={hits:a.hits,hand:a.hand}
