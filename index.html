@@ -18,6 +18,19 @@ header,.row,footer,.item,.command{display:flex;align-items:center;gap:10px;justi
 .mods small{display:block;margin-bottom:4px}
 .roll pre{color:#fff;margin-bottom:4px}
 .roll .row{flex-wrap:wrap}
+
+.shared{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.shared label{font-size:15px;color:#bdc5cd}
+.shared input{margin-top:5px;color:#eff2f5;font-size:16px}
+.shared label.used{color:var(--a)}
+.shared label.used input{border-color:var(--a)}
+.vital{display:flex;gap:9px;align-items:center}
+.vital .item{flex:1;gap:6px;cursor:pointer}
+.vital button{padding:9px 11px;font-size:14px}
+.vital.dead .item{opacity:.58;text-decoration:line-through;cursor:default}
+.vital.dead button{color:#ff8a97;border-color:currentColor}
+#pop .shared label{margin:4px 0}
+#pop .shared input{margin-bottom:0}
 </style>
 <body><header><svg width="36" height="26" viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 13 13 2 24 13 13 24Z M16 13 27 2 38 13 27 24Z"/></svg><span class="grow">貫通処理どうにかしろ</span><small>SW2.5</small><button class="text" onclick="settings()" aria-label="設定">•••</button></header>
 <nav></nav><main></main><footer></footer><dialog id="pop"></dialog><div id="toast" hidden role="status"></div>
@@ -33,18 +46,24 @@ try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
 let c,w,timer,copies=[]
 function note(t){let el=$('#toast');el.hidden=false;el.textContent=t;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,1900)}
 function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{note('保存できません。ブラウザの設定をご確認ください')}}
-function reset(){s.boltGroup=false;s.log='';s.adjust={};s.effects={};s.split={}}
+function reset(){s.subtract=undefined;s.boltGroup=false;s.log='';s.adjust={};s.effects={};s.split={}}
 function go(i){if(i===4&&s.step!==4&&w.mode===2)s.boltGroup=false;s.step=i;render();scrollTo(0,0)}
 function btn(t,fn,cl='',extra=''){return '<button class="'+cl+'" onclick="'+fn+'" '+extra+'>'+t+'</button>'}
 function check(val,fn,label){return '<input type="checkbox" aria-label="'+esc(label)+'" '+(val?'checked':'')+' onchange="'+fn+'">'}
 function segments(list,index,fn){return '<div class="segments">'+list.map((x,i)=>btn(x,fn(i),index===i?'lit':'','aria-pressed="'+(index===i)+'"')).join('')+'</div>'}
 function pick(arr,i,fn){return '<select aria-label="選択" onchange="'+fn+'">'+arr.map((a,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select>'}
 function modal(title,body){$('#pop').innerHTML='<div class="row"><h2>'+title+'</h2>'+btn('✕','pop.close()','text')+'</div>'+body;$('#pop').showModal()}
+function sharedFields(dialog,magic){
+ return '<small>このキャラの全武器で共通</small><div class="shared">'+['physD','magicD'].map((key,i)=>
+ '<label class="'+(!!i===!!magic?'used':'')+'">'+(i?'魔法':'物理')+'追加D<input type="text" autocomplete="off" placeholder="0" id="'+(dialog?'reg':'')+key+'" value="'+esc(c[key]??'')+'" '+(dialog?'':'oninput="c.'+key+'=this.value;refresh()"')+'></label>').join('')+'</div>'
+}
+function switchKind(magic){w.magic=magic;s.subtract=!magic;render()}
+function highlightKind(magic){document.querySelectorAll('#pop .shared label').forEach((el,i)=>el.classList.toggle('used',!!i===magic))}
 function manage(isChar,add){
  const a=isChar?s.chars:c.weapons,i=isChar?s.ci:c.wi
  const base=add?weapon():a[i]
  const nameLabel=isChar?'キャラ名':'武器名'
- const config=isChar?'':'<label>基本の威力表<input id="regK" required value="'+esc(base.k)+'" placeholder="K30[10]"></label><label>追加D<input id="regD" type="number" required value="'+esc(base.d)+'"></label><label>処理方法<select id="regMode">'+modes.map((m,j)=>'<option value="'+j+'" '+(base.mode===j?'selected':'')+'>'+m+'</option>').join('')+'</select></label>'
+ const config=isChar?'':'<label>基本の威力表<input id="regK" required value="'+esc(base.k)+'" placeholder="K30[10]"></label><label>ダメージ種別<select id="regKind" onchange="highlightKind(this.value===&quot;magic&quot;)"><option value="phys">物理</option><option value="magic" '+(base.magic?'selected':'')+'>魔法</option></select></label>'+sharedFields(true,base.magic)+'<label>武器固有追加D<input id="regD" type="text" placeholder="0" value="'+esc(base.d)+'"></label><label>処理方法<select id="regMode">'+modes.map((m,j)=>'<option value="'+j+'" '+(base.mode===j?'selected':'')+'>'+m+'</option>').join('')+'</select></label>'
  modal((isChar?'キャラ':'武器')+(add?'登録':'編集'),'<form class="gap"><label>'+nameLabel+'<input required maxlength="60" placeholder="'+nameLabel+'" value="'+(add?'':esc(a[i].name))+'"></label>'+config+'<div class="row gap">'+(!add&&a.length>1?'<button type="button" class="warn" id="del">削除</button>':'')+'<button class="prime">保存</button></div></form>')
  const finish=j=>{if(isChar)s.ci=j;else c.wi=j;reset();pop.close();render()}
  if($('#del'))$('#del').onclick=()=>{if(confirm(a[i].name+'を削除しますか？')){a.splice(i,1);finish(0)}}
@@ -55,23 +74,36 @@ function manage(isChar,add){
   let obj
   if(isChar)obj=add?{name,wi:0,weapons:[weapon()]}:{...base,name}
   else{
-   const k=$('#regK').value.trim(),d=Number($('#regD').value),mode=Number($('#regMode').value)
+   const k=$('#regK').value.trim(),d=$('#regD').value.trim(),mode=Number($('#regMode').value)
    if(!k)return alert('基本の威力表を入力してください')
    obj=add?weapon(name,mode,k,d):{...base,name,k,d,mode}
+   obj.magic=$('#regKind').value==='magic'
+   c.physD=$('#regphysD').value.trim()
+   c.magicD=$('#regmagicD').value.trim()
   }
   if(add)a.push(obj);else a[i]=obj
   finish(add?a.length-1:i)
  }
  $('#pop input').select()
 }
-function formula(left=false){let l=left&&w.left&&w.mode===1,k=String(l?w.k2:w.k).trim(),d=Number(l?w.d2:w.d)||0;return k+(d>0?'+'+d:d||'')}
+function bonus(input){
+ const value=String(input??'').trim().replace(/[０-９＋－（）＊／]/g,ch=>ch.normalize('NFKC')).replace(/−/g,'-').replace(/\s+/g,'')
+ if(!value||/^[+-]?0+$/.test(value))return ''
+ return /^[+-]/.test(value)?value:'+'+value
+}
+function formula(left=false){
+ const l=left&&w.left&&w.mode===1
+ const k=String(l?w.k2:w.k).trim()
+ const shared=w.magic?c.magicD:c.physD
+ return k+bonus(shared)+bonus(l?w.d2:w.d)
+}
 function fields(l){
  const suffix=l?'2':''
- return '<div class="fields gap"><label>'+(l?'左手':w.mode===1&&w.left?'右手':'基本')+'の威力表<input class="block" value="'+esc(w['k'+suffix])+'" oninput="w.k'+suffix+'=this.value;refresh()"></label><label>追加D<input type="number" class="block" value="'+esc(w['d'+suffix])+'" oninput="w.d'+suffix+'=Number(this.value);refresh()"></label></div>'
+ return '<div class="fields gap"><label>'+(l?'左手':w.mode===1&&w.left?'右手':'基本')+'の威力表<input class="block" value="'+esc(w['k'+suffix])+'" oninput="w.k'+suffix+'=this.value;refresh()"></label><label>武器固有追加D<input type="text" placeholder="0" class="block" value="'+esc(w['d'+suffix])+'" oninput="w.d'+suffix+'=this.value;refresh()"></label></div>'
 }
 function refresh(){save();$('#preview').textContent=formula()+(w.left&&w.mode===1?' ／ '+formula(true):'')}
 function first(){
- return ['キャラクター','武器'].map((name,i)=>'<div class="row gap"><h2>'+name+'</h2>'+btn('＋ 登録','manage('+!i+',true)','text')+'</div><div class="row">'+(i?pick(c.weapons,c.wi,'c.wi=+this.value;reset();render()'):pick(s.chars,s.ci,'s.ci=+this.value;reset();render()'))+btn('編集','manage('+!i+',false)')+'</div>').join('')+'<hr>処理方法'+segments(modes,w.mode,i=>'w.mode='+i+';reset();render()')+(w.mode===1?'<label class="item">'+check(!w.left,'w.left=!this.checked;render()','左右共通')+'<span class="grow">左右で同じ式を使う</span></label>':'')+fields(false)+(w.mode===1&&w.left?fields(true):'')+'<div class="command"><small>使用する式</small><code class="accent" id="preview"></code></div><small class="block">変更はこのブラウザに自動保存されます。</small>'
+ return ['キャラクター','武器'].map((name,i)=>'<div class="row gap"><h2>'+name+'</h2>'+btn('＋ 登録','manage('+!i+',true)','text')+'</div><div class="row">'+(i?pick(c.weapons,c.wi,'c.wi=+this.value;reset();render()'):pick(s.chars,s.ci,'s.ci=+this.value;reset();render()'))+btn('編集','manage('+!i+',false)')+'</div>').join('')+'<hr>ダメージ種別'+segments(['物理','魔法'],+!!w.magic,i=>'switchKind('+!!i+')')+sharedFields(false,w.magic)+'<div class="block">処理方法</div>'+segments(modes,w.mode,i=>'w.mode='+i+';reset();render()')+(w.mode===1?'<label class="item">'+check(!w.left,'w.left=!this.checked;render()','左右共通')+'<span class="grow">左右で同じ式を使う</span></label>':'')+fields(false)+(w.mode===1&&w.left?fields(true):'')+'<div class="command"><small>使用する式</small><code class="accent" id="preview"></code></div><small class="block">変更はこのブラウザに自動保存されます。</small>'
 }
 function pasteButton(id){return btn('クリップボードから貼り付け',"pasteField('"+id+"')",'clip')}
 async function pasteField(id){
@@ -162,7 +194,7 @@ async function importToken(){
  modal('コマの読み込み','<p class="sub">ココフォリア用のコマデータで全部位を上書きします。</p>'+pasteButton('token')+'<textarea id="token" rows="2" placeholder="ここに直接貼り付けもできます" oninput="previewToken()"></textarea><div id="checkParts"></div>')
  await pasteField('token')
 }
-function second(){return '<div class="row"><h2>敵の部位</h2>'+btn('一括入力','bulk()','text')+'</div>'+btn('コマをクリップボードから読み込む','importToken()','full gap accent','style="white-space:normal;font-size:14px"')+'<small>コマを読み込むと現在の部位をすべて上書きします。</small><div class="part sub"><span>順</span><span>部位名</span><span>防護点</span></div>'+s.parts.map((p,i)=>'<div class="part" style="'+(p.off?'opacity:.48':'')+'"><span class="accent">'+(p.off?'除':i+1)+'</span><input aria-label="部位名" value="'+esc(p.n)+'" oninput="s.parts['+i+'].n=this.value;reset();save()"><input type="number" aria-label="防護点" value="'+esc(p.b)+'" oninput="s.parts['+i+'].b=Number(this.value);save()">'+btn('↑','move('+i+','+(i-1)+')','mini',!i?'disabled':'')+btn('↓','move('+i+','+(i+1)+')','mini',i===s.parts.length-1?'disabled':'')+btn('⋯','editPart('+i+')','mini')+'</div>').join('')+btn('＋ 部位を追加','s.parts.push(part());reset();render();focusLast()','text')+'<p class="sub">上から順に出目を割り当てます。各行の「⋯」から複製・除外・削除ができます。</p>'}
+function second(){return '<div class="row"><h2>敵の部位</h2>'+btn('一括入力','bulk()','text')+'</div>'+btn('コマをクリップボードから読み込む','importToken()','full gap accent','style="white-space:normal;font-size:14px"')+'<small>コマを読み込むと現在の部位をすべて上書きします。</small><div class="part sub"><span>順</span><span>部位名</span><span>防護点</span></div>'+s.parts.map((p,i)=>'<div class="part" style="'+(p.off||p.dead?'opacity:.48':'')+'"><span class="accent">'+(p.dead?'死':p.off?'除':i+1)+'</span><input aria-label="部位名" value="'+esc(p.n)+'" oninput="s.parts['+i+'].n=this.value;reset();save()"><input type="number" aria-label="防護点" value="'+esc(p.b)+'" oninput="s.parts['+i+'].b=Number(this.value);save()">'+btn('↑','move('+i+','+(i-1)+')','mini',!i?'disabled':'')+btn('↓','move('+i+','+(i+1)+')','mini',i===s.parts.length-1?'disabled':'')+btn('⋯','editPart('+i+')','mini')+'</div>').join('')+btn('＋ 部位を追加','s.parts.push(part());reset();render();focusLast()','text')+'<p class="sub">上から順に出目を割り当てます。各行の「⋯」から複製・除外・削除ができます。</p>'}
 function focusLast(){let a=document.querySelectorAll('.part input[aria-label="部位名"]');a[a.length-1].focus()}
 function copyBtn(t,label='コピー',cl=''){return btn(label,'copyText('+ (copies.push(t)-1)+')',cl,'aria-label="'+label+'"')}
 async function copyText(i){
@@ -171,10 +203,11 @@ async function copyText(i){
  let box=document.createElement('textarea');box.value=t;document.body.append(box);box.select();let ok=false;try{ok=document.execCommand('copy')}catch{}box.remove();if(!ok){modal('選択してコピー','<textarea rows="6" readonly>'+esc(t)+'</textarea>');$('#pop textarea').select();return}
  }note('コピーしました')
 }
-const active=()=>s.parts.filter(p=>!p.off), randomParts=()=>active().filter(p=>!p.f), dual=()=>w.mode===1
+const active=()=>s.parts.filter(p=>!p.off&&!p.dead), randomParts=()=>active().filter(p=>!p.f), dual=()=>w.mode===1
 function parseLog(){
  const n=randomParts().length,r=dual()?2:1
  if(!w.k.trim()||dual()&&w.left&&!w.k2.trim())return {error:"①で威力表を入力してください"}
+ if(!active().length&&s.parts.some(p=>p.dead&&!p.off))return {error:'生存している部位がありません。③で復帰できます。'}
  if(!active().length||active().some(p=>!p.n.trim()))return {error:'②で部位名を入力してください'}
  let lines=[]
  if(n){
@@ -195,9 +228,21 @@ function parseLog(){
  })
  return {rows}
 }
+function setDead(i){
+ const p=s.parts[i]
+ p.dead=!p.dead
+ p.f=false
+ reset();render()
+}
+function targetRow(p,i){
+ if(p.off)return ''
+ const info='<span class="grow">'+esc(p.n)+'</span><small>防護 '+p.b+'</small>'
+ const row=p.dead?'<div class="item">'+info+'</div>':'<label class="item">'+check(p.f,'s.parts['+i+'].f=this.checked;reset();render()',p.n)+info+'</label>'
+ return '<div class="vital '+(p.dead?'dead':'')+'">'+row+btn(p.dead?'復帰':'死亡','setDead('+i+')','','aria-label="'+esc(p.n)+(p.dead?' 復帰':' 死亡')+'"')+'</div>'
+}
 function third(){
  const list=randomParts(),n=list.length,cmd=(dual()?'x2 ':'')+n+'B6<4'
- return '<div class="row gap"><h2>確定巻き込み</h2><span class="accent">'+(active().length-n)+'件選択</span></div>'+s.parts.map((p,i)=>p.off?'':'<label class="item">'+check(p.f,'s.parts['+i+'].f=this.checked;reset();render()',p.n)+'<span class="grow">'+esc(p.n)+'</span>防護 '+p.b+'</label>').join('')+(n?'<p class="sub">判定順　'+esc(list.map(p=>p.n).join(' → '))+'</p><div class="command"><code>'+esc(cmd)+'</code>'+copyBtn(cmd)+'</div><div class="row gap"><label for="log">ココフォリアの結果を貼り付け</label>'+btn('消去','reset();render()','text')+'</div>'+pasteButton('log')+'<textarea id="log" rows="'+(dual()?5:3)+'" placeholder="'+(dual()?'#1 右手、#2 左手の順に2回分':'判定ログまたは出目の列')+'" oninput="s.log=this.value;s.adjust={};s.effects={};s.split={};save();validate()">'+esc(s.log)+'</textarea><small id="status"></small>':'<p>'+(active().length?'全員が確定対象です。判定なしで結果へ進めます。':'②で部位を追加してください。')+'</p>')
+ return '<div class="row gap"><h2>確定巻き込み</h2><span class="accent">'+(active().length-n)+'件選択</span></div>'+s.parts.map(targetRow).join('')+(n?'<p class="sub">判定順　'+esc(list.map(p=>p.n).join(' → '))+'</p><div class="command"><code>'+esc(cmd)+'</code>'+copyBtn(cmd)+'</div><div class="row gap"><label for="log">ココフォリアの結果を貼り付け</label>'+btn('消去','reset();render()','text')+'</div>'+pasteButton('log')+'<textarea id="log" rows="'+(dual()?5:3)+'" placeholder="'+(dual()?'#1 右手、#2 左手の順に2回分':'判定ログまたは出目の列')+'" oninput="s.log=this.value;s.subtract=!w.magic;s.adjust={};s.effects={};s.split={};save();validate()">'+esc(s.log)+'</textarea><small id="status"></small>':'<p>'+(active().length?'全員が確定対象です。判定なしで結果へ進めます。':s.parts.some(p=>p.dead&&!p.off)?'生存している部位がありません。':'②で部位を追加してください。')+'</p>')
 }
 function validate(){if($('#status'))$('#status').textContent=s.log?(parseLog().error||'判定結果を読み取りました') :''}
 function result(rows){
@@ -292,7 +337,7 @@ async function restore(file){
  if(!file)return
  try{
  let v=JSON.parse(await file.text()),str=x=>typeof x==='string',num=Number.isSafeInteger
- if(!Array.isArray(v.chars)||!num(v.ci)||!v.chars[v.ci]||!v.chars.every(c=>str(c.name)&&num(c.wi)&&Array.isArray(c.weapons)&&c.weapons[c.wi]&&c.weapons.every(w=>str(w.name)&&str(w.k)&&str(w.k2)&&num(w.d)&&num(w.d2)&&[0,1,2].includes(w.mode)))||!Array.isArray(v.parts)||!v.parts.every(p=>str(p.n)&&num(p.b)))throw Error()
+ if(!Array.isArray(v.chars)||!num(v.ci)||!v.chars[v.ci]||!v.chars.every(c=>str(c.name)&&num(c.wi)&&Array.isArray(c.weapons)&&c.weapons[c.wi]&&c.weapons.every(w=>str(w.name)&&str(w.k)&&str(w.k2)&&(num(w.d)||str(w.d))&&(num(w.d2)||str(w.d2))&&[0,1,2].includes(w.mode)))||!Array.isArray(v.parts)||!v.parts.every(p=>str(p.n)&&num(p.b)))throw Error()
  if(confirm('現在のデータを置き換えますか？')){s={chars:v.chars,ci:v.ci,parts:v.parts,subtract:!!v.subtract,group:!!v.group,log:str(v.log)?v.log:'',adjust:{},step:0}
  c=s.chars[s.ci];w=c.weapons[c.wi]
  for(const row of parseLog().rows||[]){
@@ -309,11 +354,12 @@ async function restore(file){
 }
 function render(){
  copies=[];c=s.chars[s.ci];w=c.weapons[c.wi]
+ s.subtract??=!w.magic
  let i=s.step;document.body.style.setProperty('--a',colors[i])
  $('nav').innerHTML=labels.map((x,j)=>btn('<span>'+(j+1)+'</span>'+x,'go('+j+')','','style="--c:'+colors[j]+'" '+(i===j?'aria-current="step"':''))).join('')
  let r=parseLog(),error=r.error
- let inner=i<3?[first,second,third][i]():error?'<p>'+error+'</p>'+btn('入力へ戻る','go('+(active().length?2:1)+')'):i===3?result(r.rows):damage(r.rows)
- $('main').innerHTML=(i?'<div class="row sub gap"><span class="grow">'+esc(c.name)+' ／ '+esc(w.name)+'</span>'+modes[w.mode]+'</div>':'')+inner
+ let inner=i<3?[first,second,third][i]():error?'<p>'+error+'</p>'+btn('入力へ戻る','go('+(active().length||s.parts.some(p=>p.dead&&!p.off)?2:1)+')'):i===3?result(r.rows):damage(r.rows)
+ $('main').innerHTML=(i?'<div class="row sub gap"><span class="grow">'+esc(c.name)+' ／ '+esc(w.name)+'</span>'+(w.magic?'魔法':'物理')+'・'+modes[w.mode]+'</div>':'')+inner
  if(!i)refresh();validate()
  $('footer').innerHTML=(i?btn('← 戻る','go('+(i-1)+')','text'):'<span></span>')+btn(i===4?'次の攻撃へ →':labels[i+1]+'へ →','nextStep()','prime')
  save()
