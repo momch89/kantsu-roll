@@ -24,7 +24,7 @@ header,.row,footer,.item,.command{display:flex;align-items:center;gap:10px;justi
 .roll pre{color:#fff;margin-bottom:4px}
 .roll .row{flex-wrap:wrap}
 
-.shared{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.shared{display:grid;grid-template-columns:1fr;gap:0}.sharedTitle{display:block;border-top:1px solid var(--line);padding:12px 0 8px}
 .shared label{font-size:15px;color:#bdc5cd}
 .shared input{margin-top:5px;color:#eff2f5;font-size:16px}
 .shared label.used{color:var(--a)}
@@ -64,18 +64,27 @@ function check(val,fn,label){return '<input type="checkbox" aria-label="'+esc(la
 function segments(list,index,fn){return '<div class="segments">'+list.map((x,i)=>btn(x,fn(i),index===i?'lit':'','aria-pressed="'+(index===i)+'"')).join('')+'</div>'}
 function pick(arr,i,fn){return '<select aria-label="選択" onchange="'+fn+'">'+arr.map((a,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select>'}
 function modal(title,body){$('#pop').innerHTML='<div class="row"><h2>'+title+'</h2>'+btn('✕','pop.close()','text')+'</div>'+body;$('#pop').showModal()}
+function deleteCharacter(){
+ const message='「'+c.name+'」と登録武器'+c.weapons.length+'件を削除しますか？'+(s.chars.length===1?' 最後のキャラクターなので、新しいキャラクターを作成します。':'')
+ if(!confirm(message))return
+ s.chars.splice(s.ci,1)
+ if(!s.chars.length)s.chars.push({name:'新しいキャラクター',wi:0,weapons:[weapon()]})
+ s.ci=Math.min(s.ci,s.chars.length-1)
+ reset();render()
+}
 function sharedFields(dialog,magic){
- return '<small>このキャラの全武器で共通</small><div class="shared">'+['physD','magicD'].map((key,i)=>
- '<label class="'+(!!i===!!magic?'used':'')+'">'+(i?'魔法':'物理')+'追加D<input type="text" autocomplete="off" placeholder="0" id="'+(dialog?'reg':'')+key+'" value="'+esc(c[key]??'')+'" '+(dialog?'':'oninput="c.'+key+'=this.value;refresh()"')+'></label>').join('')+'</div>'
+ return '<small class="sharedTitle">以下、このキャラの全武器で共通</small><div class="shared">'+['commonD','physD','magicD'].map((key,i)=>
+ '<label class="'+(i===0||i===(magic?2:1)?'used':'')+'">'+['共通','物理','魔法'][i]+'追加D<input type="text" autocomplete="off" placeholder="0" id="'+(dialog?'reg':'')+key+'" value="'+esc(c[key]??'')+'" '+(dialog?'':'oninput="c.'+key+'=this.value;refresh()"')+'></label>').join('')+'</div>'
 }
 function switchKind(magic){w.magic=magic;s.subtract=!magic;render()}
-function highlightKind(magic){document.querySelectorAll('#pop .shared label').forEach((el,i)=>el.classList.toggle('used',!!i===magic))}
-function manage(isChar,add){
+function highlightKind(magic){document.querySelectorAll('#pop .shared label').forEach((el,i)=>el.classList.toggle('used',i===0||i===(magic?2:1)))}
+function manage(isChar,add,copy=false){
  const a=isChar?s.chars:c.weapons,i=isChar?s.ci:c.wi
- const base=add?weapon():a[i]
- const nameLabel=isChar?'キャラ名':'武器名'
- const config=isChar?'':'<label>ダメージ種別<select id="regKind" onchange="highlightKind(this.value===&quot;magic&quot;)"><option value="phys">物理</option><option value="magic" '+(base.magic?'selected':'')+'>魔法</option></select></label><label>基本の威力表<input id="regK" required value="'+esc(base.k)+'" placeholder="K30[10]"></label>'+sharedFields(true,base.magic)+'<label>武器固有追加D<input id="regD" type="text" placeholder="0" value="'+esc(base.d)+'"></label><label>処理方法<select id="regMode">'+modes.map((m,j)=>'<option value="'+j+'" '+(base.mode===j?'selected':'')+'>'+m+'</option>').join('')+'</select></label>'
- modal((isChar?'キャラ':'武器')+(add?'登録':'編集'),'<form class="gap"><label>'+nameLabel+'<input required maxlength="60" placeholder="'+nameLabel+'" value="'+(add?'':esc(a[i].name))+'"></label>'+config+'<div class="row gap">'+(!add&&a.length>1?'<button type="button" class="warn" id="del">削除</button>':'')+'<button class="prime">保存</button></div></form>')
+ const base=add&&!copy?weapon():a[i]
+ const initialName=copy?base.name.slice(0,54)+'（コピー）':add?'':base.name
+ const nameLabel=isChar?'キャラ名':'武器の表示名'
+ const config=isChar?'':'<label>チャパレ用の武器名<input id="regChat" placeholder="空欄なら表示名を使用" value="'+esc(base.chatName??'')+'"></label><label>ダメージ種別<select id="regKind" onchange="highlightKind(this.value===&quot;magic&quot;)"><option value="phys">物理</option><option value="magic" '+(base.magic?'selected':'')+'>魔法</option></select></label><label>処理方法<select id="regMode">'+modes.map((m,j)=>'<option value="'+j+'" '+(base.mode===j?'selected':'')+'>'+m+'</option>').join('')+'</select></label><label>基本の威力表<input id="regK" required value="'+esc(base.k)+'" placeholder="K30[10]"></label><label>武器固有追加D<input id="regD" type="text" placeholder="0" value="'+esc(base.d)+'"></label>'+sharedFields(true,base.magic)
+ modal(copy?'武器をコピー':(isChar?'キャラ':'武器')+(add?'登録':'編集'),'<form class="gap"><label>'+nameLabel+'<input required maxlength="60" placeholder="'+nameLabel+'" value="'+esc(initialName)+'"></label>'+config+'<div class="row gap">'+(!isChar&&!add&&a.length>1?'<button type="button" class="warn" id="del">削除</button>':'')+'<button class="prime">保存</button></div></form>')
  const finish=j=>{if(isChar)s.ci=j;else c.wi=j;reset();pop.close();render()}
  if($('#del'))$('#del').onclick=()=>{if(confirm(a[i].name+'を削除しますか？')){a.splice(i,1);finish(0)}}
  $('#pop form').onsubmit=e=>{
@@ -87,7 +96,9 @@ function manage(isChar,add){
   else{
    const k=$('#regK').value.trim(),d=$('#regD').value.trim(),mode=Number($('#regMode').value)
    if(!k)return alert('基本の威力表を入力してください')
-   obj=add?weapon(name,mode,k,d):{...base,name,k,d,mode}
+   obj=add&&!copy?weapon(name,mode,k,d):{...base,name,k,d,mode}
+   obj.chatName=$('#regChat').value.trim()
+   c.commonD=$('#regcommonD').value.trim()
    obj.magic=$('#regKind').value==='magic'
    c.physD=$('#regphysD').value.trim()
    c.magicD=$('#regmagicD').value.trim()
@@ -106,7 +117,7 @@ function formula(left=false){
  const l=left&&w.left&&w.mode===1
  const k=String(l?w.k2:w.k).trim()
  const shared=w.magic?c.magicD:c.physD
- return k+bonus(shared)+bonus(l?w.d2:w.d)
+ return k+bonus(l?w.d2:w.d)+bonus(c.commonD)+bonus(shared)
 }
 function fields(specific,l){
  const suffix=l?'2':''
@@ -116,11 +127,11 @@ function fields(specific,l){
 }
 function weaponFields(){
  const pair=w.mode===1&&w.left
- return '<div class="fields gap">'+fields(false,false)+(pair?fields(false,true):'')+sharedFields(false,w.magic)+fields(true,false)+(pair?fields(true,true):'')+'</div>'
+ return '<div class="fields gap">'+fields(false,false)+(pair?fields(false,true):'')+fields(true,false)+(pair?fields(true,true):'')+sharedFields(false,w.magic)+'</div>'
 }
 function refresh(){save();$('#preview').textContent=formula()+(w.left&&w.mode===1?' ／ '+formula(true):'')}
 function first(){
- return ['キャラクター','武器'].map((name,i)=>'<div class="row gap"><h2>'+name+'</h2>'+btn('＋ 登録','manage('+!i+',true)','text')+'</div><div class="row">'+(i?pick(c.weapons,c.wi,'c.wi=+this.value;reset();render()'):pick(s.chars,s.ci,'s.ci=+this.value;reset();render()'))+btn('編集','manage('+!i+',false)')+'</div>').join('')+'<hr>ダメージ種別'+segments(['物理','魔法'],+!!w.magic,i=>'switchKind('+!!i+')')+'<div class="block">処理方法</div>'+segments(modes,w.mode,i=>'w.mode='+i+';reset();render()')+(w.mode===1?'<label class="item">'+check(!w.left,'w.left=!this.checked;render()','左右共通')+'<span class="grow">左右で同じ式を使う</span></label>':'')+weaponFields()+'<div class="command"><small>使用する式</small><code class="accent" id="preview"></code></div><small class="block">変更はこのブラウザに自動保存されます。</small>'
+ return ['キャラクター','武器'].map((name,i)=>'<div class="row gap"><h2>'+name+'</h2><div class="row">'+(i?btn('コピー','manage(false,true,true)','text'):btn('削除','deleteCharacter()','text warn'))+btn('＋ 登録','manage('+!i+',true)','text')+'</div></div><div class="row">'+(i?pick(c.weapons,c.wi,'c.wi=+this.value;reset();render()'):pick(s.chars,s.ci,'s.ci=+this.value;reset();render()'))+btn('編集','manage('+!i+',false)')+'</div>').join('')+'<hr>ダメージ種別'+segments(['物理','魔法'],+!!w.magic,i=>'switchKind('+!!i+')')+'<div class="block">処理方法</div>'+segments(modes,w.mode,i=>'w.mode='+i+';reset();render()')+(w.mode===1?'<label class="item">'+check(!w.left,'w.left=!this.checked;render()','左右共通')+'<span class="grow">左右で同じ式を使う</span></label>':'')+weaponFields()+'<div class="command"><small>使用する式</small><code class="accent" id="preview"></code></div><small class="block">変更はこのブラウザに自動保存されます。</small>'
 }
 function pasteButton(id){return btn('クリップボードから貼り付け',"pasteField('"+id+"')",'clip')}
 async function pasteField(id){
@@ -394,7 +405,7 @@ function damage(rows){ const group=w.mode===2?!!s.boltGroup:s.group
  const cmd=(batch.length>1?'x'+batch.length+' ':'')+expr+(s.subtract&&b?(b>0?'-':'+')+Math.abs(b):'')+(kill?'#'+kill:'')+(ray?'$+'+ray:'')
  const first=batch[0]
  const handName=dual()&&batch.every(hit=>hit.hand===first.hand)?(first.hand?'左手':'右手'):''
- const target=w.name+'\n'+(handName?handName+'／':'')+'対象：'+tally.map(({n,count})=>n+'×'+count).join('、')
+ const target=(w.chatName||w.name)+'\n'+(handName?handName+'／':'')+'対象：'+tally.map(({n,count})=>n+'×'+count).join('、')
  const out=cmd+'\n'+target;all.push(out)
  const title=[...names.values()].join('、')+' 防護'+b+(handName?' ／ '+handName:'')
  let toggle=''
@@ -421,7 +432,7 @@ async function restore(file){
  if(!file)return
  try{
  let v=JSON.parse(await file.text()),str=x=>typeof x==='string',num=Number.isSafeInteger
- if(!Array.isArray(v.chars)||!num(v.ci)||!v.chars[v.ci]||!v.chars.every(c=>str(c.name)&&num(c.wi)&&Array.isArray(c.weapons)&&c.weapons[c.wi]&&c.weapons.every(w=>str(w.name)&&str(w.k)&&str(w.k2)&&(num(w.d)||str(w.d))&&(num(w.d2)||str(w.d2))&&[0,1,2].includes(w.mode)))||!Array.isArray(v.parts)||!v.parts.every(p=>str(p.n)&&num(p.b)))throw Error()
+ if(!Array.isArray(v.chars)||!num(v.ci)||!v.chars[v.ci]||!v.chars.every(c=>str(c.name)&&num(c.wi)&&Array.isArray(c.weapons)&&c.weapons[c.wi]&&c.weapons.every(w=>str(w.name)&&(w.chatName==null||str(w.chatName))&&str(w.k)&&str(w.k2)&&(num(w.d)||str(w.d))&&(num(w.d2)||str(w.d2))&&[0,1,2].includes(w.mode)))||!Array.isArray(v.parts)||!v.parts.every(p=>str(p.n)&&num(p.b)))throw Error()
  if(confirm('現在のデータを置き換えますか？')){s={chars:v.chars,ci:v.ci,parts:v.parts,subtract:!!v.subtract,group:!!v.group,log:str(v.log)?v.log:'',adjust:{},step:0}
  c=s.chars[s.ci];w=c.weapons[c.wi]
  s.manual=Object.fromEntries(Object.entries(v.manual||{}).filter(([k,x])=>/^\d+-[01]$/.test(k)&&typeof x==='boolean'))
