@@ -7,6 +7,17 @@ header,.row,footer,.item,.command{display:flex;align-items:center;gap:10px;justi
 .fields input{margin:6px 0 15px}.fields label{display:block}dialog{max-height:90dvh;overflow:auto}.segments button{font-size:16px}.item.hit:has(:checked){text-decoration:line-through}#checkParts .def{width:84px}nav [aria-current] span{box-shadow:0 0 13px color-mix(in srgb,var(--c) 55%,transparent),inset 0 0 10px color-mix(in srgb,var(--c) 35%,transparent)}nav [aria-current] span{background:var(--c);color:#101419;text-shadow:none;font:800 24px/1 Arial,sans-serif;box-shadow:0 0 8px var(--c),0 0 21px color-mix(in srgb,var(--c) 54%,transparent)}
 #pop form label{display:block;margin:14px 0}#pop form input{margin-top:5px}
 .clip{margin:0 0 10px;width:100%;color:var(--a);font-size:14px;white-space:normal}
+
+.roll{padding:16px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.roll .command{padding:10px 0 0;border:0}
+.roll .accent{font-size:16px}
+.mods{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.mod{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);background:#181d21}
+.mod button{border:none;padding:6px;min-width:36px;color:var(--a);font-size:18px}
+.mod code{font-size:16px}
+.mods small{display:block;margin-bottom:4px}
+.roll pre{color:#fff;margin-bottom:4px}
+.roll .row{flex-wrap:wrap}
 </style>
 <body><header><svg width="36" height="26" viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 13 13 2 24 13 13 24Z M16 13 27 2 38 13 27 24Z"/></svg><span class="grow">貫通処理どうにかしろ</span><small>SW2.5</small><button class="text" onclick="settings()" aria-label="設定">•••</button></header>
 <nav></nav><main></main><footer></footer><dialog id="pop"></dialog><div id="toast" hidden role="status"></div>
@@ -22,7 +33,7 @@ try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
 let c,w,timer,copies=[]
 function note(t){let el=$('#toast');el.hidden=false;el.textContent=t;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,1900)}
 function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{note('保存できません。ブラウザの設定をご確認ください')}}
-function reset(){s.boltGroup=false;s.log='';s.adjust={}}
+function reset(){s.boltGroup=false;s.log='';s.adjust={};s.effects={};s.split={}}
 function go(i){if(i===4&&s.step!==4&&w.mode===2)s.boltGroup=false;s.step=i;render();scrollTo(0,0)}
 function btn(t,fn,cl='',extra=''){return '<button class="'+cl+'" onclick="'+fn+'" '+extra+'>'+t+'</button>'}
 function check(val,fn,label){return '<input type="checkbox" aria-label="'+esc(label)+'" '+(val?'checked':'')+' onchange="'+fn+'">'}
@@ -186,7 +197,7 @@ function parseLog(){
 }
 function third(){
  const list=randomParts(),n=list.length,cmd=(dual()?'x2 ':'')+n+'B6<4'
- return '<div class="row gap"><h2>確定巻き込み</h2><span class="accent">'+(active().length-n)+'件選択</span></div>'+s.parts.map((p,i)=>p.off?'':'<label class="item">'+check(p.f,'s.parts['+i+'].f=this.checked;reset();render()',p.n)+'<span class="grow">'+esc(p.n)+'</span>防護 '+p.b+'</label>').join('')+(n?'<p class="sub">判定順　'+esc(list.map(p=>p.n).join(' → '))+'</p><div class="command"><code>'+esc(cmd)+'</code>'+copyBtn(cmd)+'</div><div class="row gap"><label for="log">ココフォリアの結果を貼り付け</label>'+btn('消去','reset();render()','text')+'</div>'+pasteButton('log')+'<textarea id="log" rows="'+(dual()?5:3)+'" placeholder="'+(dual()?'#1 右手、#2 左手の順に2回分':'判定ログまたは出目の列')+'" oninput="s.log=this.value;s.adjust={};save();validate()">'+esc(s.log)+'</textarea><small id="status"></small>':'<p>'+(active().length?'全員が確定対象です。判定なしで結果へ進めます。':'②で部位を追加してください。')+'</p>')
+ return '<div class="row gap"><h2>確定巻き込み</h2><span class="accent">'+(active().length-n)+'件選択</span></div>'+s.parts.map((p,i)=>p.off?'':'<label class="item">'+check(p.f,'s.parts['+i+'].f=this.checked;reset();render()',p.n)+'<span class="grow">'+esc(p.n)+'</span>防護 '+p.b+'</label>').join('')+(n?'<p class="sub">判定順　'+esc(list.map(p=>p.n).join(' → '))+'</p><div class="command"><code>'+esc(cmd)+'</code>'+copyBtn(cmd)+'</div><div class="row gap"><label for="log">ココフォリアの結果を貼り付け</label>'+btn('消去','reset();render()','text')+'</div>'+pasteButton('log')+'<textarea id="log" rows="'+(dual()?5:3)+'" placeholder="'+(dual()?'#1 右手、#2 左手の順に2回分':'判定ログまたは出目の列')+'" oninput="s.log=this.value;s.adjust={};s.effects={};s.split={};save();validate()">'+esc(s.log)+'</textarea><small id="status"></small>':'<p>'+(active().length?'全員が確定対象です。判定なしで結果へ進めます。':'②で部位を追加してください。')+'</p>')
 }
 function validate(){if($('#status'))$('#status').textContent=s.log?(parseLog().error||'判定結果を読み取りました') :''}
 function result(rows){
@@ -200,7 +211,33 @@ function adjust(id,num,hand){
  if(num!==null)a.hits=Math.max(0,Math.min(row.max,num))
  render()
 }
+let rollSets=[]
+function modifyRoll(idx,slot,delta){
+ const batch=rollSets[idx]
+ const values=batch[0].values.slice()
+ values[slot]=Math.max(0,values[slot]+delta)
+ for(const hit of batch)s.effects[hit.key]=values.slice()
+ render()
+}
+function splitRoll(idx){
+ for(const hit of rollSets[idx])s.split[hit.id]=true
+ render()
+}
+function modControl(idx,slot,value){
+ const title=slot?'クリレイ':'必殺効果'
+ const action='modifyRoll('+idx+','+slot+','
+ return '<div><small>'+title+'</small><div class="mod">'+
+ btn('−',action+'-1)','','aria-label="'+title+'を減らす" '+(value?'':'disabled'))+
+ '<code class="'+(value?'accent':'sub')+'">'+(slot?'$+':'#')+value+'</code>'+
+ btn('＋',action+'1)','','aria-label="'+title+'を増やす"')+'</div></div>'
+}
+function rollSpec(raw,key){
+ const values=[Number(raw.match(/#(\d+)/)?.[1]||0),Number(raw.match(/\$\+(\d+)/)?.[1]||0)]
+ const base=raw.replace(/#\d+|\$\+\d+/g,'')
+ return {base,values:s.effects[key]||values}
+}
 function damage(rows){ const group=w.mode===2?!!s.boltGroup:s.group
+ rollSets=[];s.effects??={};s.split??={}
  let groups=new Map(),html='<h2>ヒット数</h2><div class="item hit sub"><span>部位</span><span>回避</span><span>ヒット数</span></div>'
  for(const {p,id,hands,max} of rows.filter(x=>x.max)){
  const a=s.adjust[id]||{hits:max,hand:hands[0]},h=a.hits
@@ -209,21 +246,40 @@ function damage(rows){ const group=w.mode===2?!!s.boltGroup:s.group
  html+='<div class="item hit"><div>'+esc(p.n)+handText+'</div><label>'+check(!h,'adjust('+id+',this.checked?0:'+ (a.last||max)+')',p.n+' 回避')+'</label><div class="row">'+btn('↑','adjust('+id+','+(h+1)+')','mini',h===max?'disabled':'')+'<span>'+h+' hit</span>'+btn('↓','adjust('+id+','+(h-1)+')','mini',!h?'disabled':'')+'</div></div>'
  if(!h)continue
  for(let j=0;j<h;j++){
- let hand=h===1?a.hand:j,expr=formula(dual()&&hand===1),key=JSON.stringify([group?p.b:id,expr])
- if(!groups.has(key))groups.set(key,{expr,b:p.b,items:[]})
- groups.get(key).items.push(p.n+(different?(hand?'（左）':'（右）'):''))
+ const hand=dual()?(h===1?a.hand:j):0
+ const key=id+'-'+hand
+ const {base,values}=rollSpec(formula(hand===1),key)
+ const separate=dual()&&!!s.split[id]
+ const bucket=JSON.stringify([group?p.b:id,base,values,separate?key:null])
+ if(!groups.has(bucket))groups.set(bucket,{base,b:p.b,items:[]})
+ const label=p.n+(different||separate?(hand?'（左）':'（右）'):'')
+ groups.get(bucket).items.push({key,id,name:p.n,label,values,hand,separate})
  }
  }
  html+=segments(['部位別','防護点別'],+group,i=>(w.mode===2?'s.boltGroup=':'s.group=')+!!i+';render()')+'<label class="sub">'+check(s.subtract,'s.subtract=this.checked;render()','防護点を引く')+' 防護点を引く</label>'
+ if(dual()&&Object.values(s.split).some(Boolean))html+='<div>'+btn('同じ式・補正をまとめ直す','s.split={};render()','text')+'</div>'
  let all=[]
- for(let {expr,b,items} of groups.values()){
+ for(let {base,b,items} of groups.values()){
  for(let i=0;i<items.length;i+=100){
  const batch=items.slice(i,i+100),tally=[]
- for(let n of batch){let last=tally.at(-1);if(last&&last.n===n)last.count++;else tally.push({n,count:1})}
- const cmd=(batch.length>1?'x'+batch.length+' ':'')+expr+(s.subtract&&b?(b>0?'-':'+')+Math.abs(b):'')
+ const idx=rollSets.push(batch)-1
+ const [kill,ray]=batch[0].values
+ const names=new Map()
+ for(const {id,name,label:n} of batch){
+  names.set(id,name)
+  const last=tally.at(-1)
+  if(last&&last.n===n)last.count++;else tally.push({n,count:1})
+ }
+ const fixed=base.replace(/\$(?:~?[+-]?\d+)/g,'')
+ const expr=ray?fixed:base
+ const cmd=(batch.length>1?'x'+batch.length+' ':'')+expr+(s.subtract&&b?(b>0?'-':'+')+Math.abs(b):'')+(kill?'#'+kill:'')+(ray?'$+'+ray:'')
  const target=w.name+'\n対象：'+tally.map(({n,count})=>n+'×'+count).join('、')
  const out=cmd+'\n'+target;all.push(out)
- html+='<div class="command"><div class="grow"><small class="accent">防護'+b+'</small><pre>'+esc(cmd)+'</pre>'+esc(target).replace('\n','<br>')+'</div>'+copyBtn(out)+'</div>'
+ const title=[...names.values()].join('、')+' 防護'+b+(batch[0].separate?(batch[0].hand?' ／ 左手':' ／ 右手'):'')
+ html+='<section class="roll"><div class="row"><span class="accent">'+esc(title)+'</span>'+
+ (dual()&&batch.length>1?btn('x'+batch.length+' を分割','splitRoll('+idx+')','text'):'')+'</div>'+
+ '<div class="mods">'+modControl(idx,0,kill)+modControl(idx,1,ray)+'</div>'+
+ '<div class="command"><div class="grow"><pre>'+esc(cmd)+'</pre>'+esc(target).replace('\n','<br>')+'</div>'+copyBtn(out)+'</div></section>'
  }
  }
  return html+(all.length?copyBtn(all.join('\n\n'),'すべてコピー','prime full gap'):'<p>ダメージ対象なし</p>')
@@ -243,6 +299,11 @@ async function restore(file){
  const a=v.adjust?.[row.id]
  if(a&&num(a.hits)&&a.hits>=0&&a.hits<=row.max&&row.hands.includes(a.hand))s.adjust[row.id]={hits:a.hits,hand:a.hand}
  }
+ s.effects={};s.split={}
+ for(const [k,vals] of Object.entries(v.effects||{})){
+  if(/^\d+-[01]$/.test(k)&&Array.isArray(vals)&&vals.length===2&&vals.every(x=>num(x)&&x>=0))s.effects[k]=vals
+ }
+ for(const [k,val] of Object.entries(v.split||{}))if(/^\d+$/.test(k)&&val===true)s.split[k]=true
  pop.close();go(0)}
  }catch{alert('データ形式を確認してください')}
 }
