@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1536" height="1536">
+<defs>
+ <radialGradient id="a"><stop stop-color="#00dfff" stop-opacity=".14"/><stop offset="1" stop-color="#00dfff" stop-opacity="0"/></radialGradient>
+ <radialGradient id="b"><stop stop-color="#42ff99" stop-opacity=".14"/><stop offset="1" stop-color="#42ff99" stop-opacity="0"/></radialGradient>
+ <filter id="glow" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="10"/></filter>
+ <g id="links" fill="none" stroke-width="34">
+  <path stroke="#42ff99" d="M332 130 458 256 332 382 206 256Z"/>
+  <path stroke="#0adaff" d="M180 130 306 256 180 382 54 256Z"/>
+  <path stroke="#42ff99" d="M218 268 281 331"/>
+ </g>
+</defs>
+<rect width="512" height="512" fill="#070910"/>
+<circle cx="180" cy="256" r="174" fill="url(#a)"/><circle cx="332" cy="256" r="174" fill="url(#b)"/>
+<use href="#links" opacity=".36" filter="url(#glow)"/><use href="#links"/>
+</svg>

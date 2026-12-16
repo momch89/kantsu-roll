@@ -1,4 +1,9 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#121619"><title>貫通処理どうにかしろ</title>
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="貫通処理">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 *{box-sizing:border-box;min-width:0}html{color-scheme:dark;background:#121619;color:#eff2f5;font:700 16px/1.55 "Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Noto Sans JP",Meiryo,sans-serif}body{margin:auto;max-width:680px;padding:0 20px 36px;--line:#41494f}button,input,select,textarea{font:inherit;color:inherit;border:1px solid #535e65;border-radius:0;background:transparent;padding:9px 12px;touch-action:manipulation}input,select,textarea{width:100%;background:#191f23}textarea{resize:vertical}button,label:has(input[type=checkbox]){cursor:pointer}button{white-space:nowrap}button:active{transform:scale(.97)}button:disabled{opacity:.35;cursor:default}button:hover:not(:disabled),:focus-visible{border-color:var(--a);outline-color:var(--a)}
 header,.row,footer,.item,.command{display:flex;align-items:center;gap:10px;justify-content:space-between}header,footer{padding:17px 0;border-bottom:1px solid var(--line)}header{font-size:clamp(16px,4.6vw,21px);letter-spacing:.04em}svg,.accent,.text{color:var(--a)}.grow{flex:1;overflow-wrap:anywhere}small,.sub,summary{font-size:14px;color:#abb8c0}h2{font-size:23px;font-weight:700;margin:0}nav{display:flex;justify-content:space-between;margin:22px -8px}nav button{width:16%;padding:0;font-size:14px;position:relative;color:#b4bdc3;border:none}nav button:not(:last-child):after{content:"";position:absolute;top:19px;height:1px;left:calc(50% + 20px);width:calc(131.25% - 40px);background:#435057}nav span{display:grid;place-items:center;width:40px;height:40px;margin:0 auto 6px;border:1px solid currentColor;color:color-mix(in srgb,var(--c) 65%,#292f36);border-radius:50%;font:700 20px Arial}nav [aria-current]{color:var(--c)}nav [aria-current] span{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,#111);color:var(--c);text-shadow:0 0 8px var(--c);box-shadow:0 0 12px color-mix(in srgb,var(--c) 50%,transparent),inset 0 0 10px color-mix(in srgb,var(--c) 35%,transparent)}
@@ -224,9 +229,16 @@ function parseLog(){
  let lines=[]
  if(n&&s.log.trim()){
  const log=s.log.normalize('NFKC').replaceAll('、',',')
- for(const m of log.matchAll(/(\d+)B6\s*<\s*4\s*\)?\s*>\s*([\d, \t]+)/gi)){
+ for(const m of log.matchAll(/(\d+)(B6\s*<\s*4|D6)\s*\)?\s*>\s*([^\n>]+)/gi)){
  if(+m[1]!==n)return {error:'判定数が違います。'+n+'部位分の結果を貼り付けてください'}
- lines.push(m[2].trim().split(/\s*,\s*/).map(Number))
+ const text=m[3].trim()
+ let faces=text.match(/^[\d, \t]+/)?.[0]?.trim()
+ if(/^D/i.test(m[2])){
+ const bracket=text.match(/^(?:\d+\s*)?\[([\d,\s]+)\]/)
+ if(bracket)faces=bracket[1].trim()
+ else if(!/^[1-6](?:\s*,\s*[1-6])*$/.test(text)||text.split(',').length!==n)return {error:'nD6の合計だけでは判定できません。出目を含めて貼り付けてください'}
+ }
+ lines.push((faces||'').split(/\s*,\s*/).map(Number))
  }
  if(!lines.length)lines=log.split('\n').map(t=>t.trim()).filter(t=>/^[1-6](?:[\s,]+[1-6])*$/.test(t)).map(t=>t.split(/[\s,]+/).map(Number))
  if(lines.length!==r||lines.some(a=>a.length!==n||a.some(x=>!Number.isInteger(x)||x<1||x>6)))return {error:'③に'+n+'部位分の判定結果を'+r+'回分貼り付けてください'}
@@ -254,7 +266,7 @@ function targetRow(p,i){
 }
 function third(){
  const list=randomParts(),n=list.length,cmd=(dual()?'x2 ':'')+n+'B6<4'
- return '<div class="row gap"><h2>確定巻き込み</h2><span class="accent">'+(active().length-n)+'件選択</span></div>'+s.parts.map(targetRow).join('')+(n?'<p class="sub">判定順　'+esc(list.map(p=>p.n).join(' → '))+'</p><div class="command"><code>'+esc(cmd)+'</code>'+copyBtn(cmd)+'</div><div class="row gap"><label for="log">ココフォリアの結果を貼り付け</label>'+btn('消去','reset();render()','text')+'</div>'+pasteButton('log')+'<textarea id="log" rows="'+(dual()?5:3)+'" placeholder="'+(dual()?'#1 右手、#2 左手の順に2回分':'判定ログまたは出目の列')+'" oninput="s.log=this.value;s.subtract=!w.magic;s.manual={};s.adjust={};s.effects={};s.split={};save();validate()">'+esc(s.log)+'</textarea><small id="status"></small>':'<p>'+(active().length?'全員が確定対象です。判定なしで結果へ進めます。':s.parts.some(p=>p.dead&&!p.off)?'生存している部位がありません。':'②で部位を追加してください。')+'</p>')
+ return '<div class="row gap"><h2>確定巻き込み</h2><span class="accent">'+(active().length-n)+'件選択</span></div>'+s.parts.map(targetRow).join('')+(n?'<p class="sub">判定順　'+esc(list.map(p=>p.n).join(' → '))+'</p><div class="command"><code>'+esc(cmd)+'</code>'+copyBtn(cmd)+'</div><div class="row gap"><label for="log">判定結果を貼り付け（nB6&lt;4 / nD6）</label>'+btn('消去','reset();render()','text')+'</div>'+pasteButton('log')+'<textarea id="log" rows="'+(dual()?5:3)+'" placeholder="'+(dual()?'#1 右手、#2 左手の順に2回分':'判定ログまたは出目の列')+'" oninput="s.log=this.value;s.subtract=!w.magic;s.manual={};s.adjust={};s.effects={};s.split={};save();validate()">'+esc(s.log)+'</textarea><small id="status"></small>':'<p>'+(active().length?'全員が確定対象です。判定なしで結果へ進めます。':s.parts.some(p=>p.dead&&!p.off)?'生存している部位がありません。':'②で部位を追加してください。')+'</p>')
 }
 function validate(){if($('#status'))$('#status').textContent=s.log.trim()?(parseLog().error||'判定結果を読み取りました') :'空欄のまま進むと、④で手動選択できます。'}
 function result(rows){
