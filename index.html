@@ -146,7 +146,7 @@ async function pasteField(id){
   el.focus()
   el.select()
   const msg='長押しでペースト、または Ctrl+V'
-  if(id==='token')$('#checkParts').textContent=msg
+  if(id==='token'){if(el.value.trim())previewToken();else $('#checkParts').textContent=msg}
   else if(id==='bulkText')$('#bulkHint').textContent=msg
   else note(msg)
  }
@@ -207,22 +207,25 @@ function previewToken(){
  const box=$('#checkParts')
  try{incoming=readToken($('#token').value)}
  catch{incoming=[];box.textContent='コマを読み取れません。ゆとシの「ココフォリア用コマデータ」をコピーしてください。';return}
- if(incoming.every(p=>p.n.trim()&&Number.isSafeInteger(p.b))){applyToken();return}
- box.innerHTML='<p>'+incoming.length+'部位　／　部位名・防護点</p>'+incoming.map((p,i)=>'<div class="row gap"><input required value="'+esc(p.n)+'" aria-label="部位名" oninput="incoming['+i+'].n=this.value"><input required type="number" class="def" placeholder="防護" aria-label="防護点" value="'+p.b+'" oninput="incoming['+i+'].b=this.value"></div>').join('')+(incoming.some(p=>p.b==='')?'<p class="warn">空欄の防護点を入力してください。</p>':'')+btn('すべての部位を上書き','applyToken()','prime full')
+ const count=s.parts.length
+ const actions='<div class="row gap">'+btn('入れ替え','applyToken(false)','full')+btn('追加','applyToken(true)','full accent')+'</div>'
+ box.innerHTML='<p>現在 '+count+'部位　／　読み込み '+incoming.length+'部位</p>'+actions+'<small>部位名・防護点</small>'+incoming.map((p,i)=>'<div class="row gap"><input required value="'+esc(p.n)+'" aria-label="部位名" oninput="incoming['+i+'].n=this.value"><input required type="number" class="def" placeholder="防護" aria-label="防護点" value="'+p.b+'" oninput="incoming['+i+'].b=this.value"></div>').join('')+(incoming.some(p=>p.b==='')?'<p class="warn">空欄の防護点を入力してください。</p>':'')
 }
-function applyToken(){
+function applyToken(append){
  if(!incoming.length)return
  for(const el of $('#checkParts').querySelectorAll('input'))if(!el.reportValidity())return
  if(incoming.some(p=>!p.n.trim()))return alert('部位名を入力してください')
- s.parts=incoming.map(p=>part(p.n.trim(),Number(p.b)))
- finishPart();note(s.parts.length+"部位を読み込みました")
+ const parts=incoming.map(p=>part(p.n.trim(),Number(p.b)))
+ s.parts=append?s.parts.concat(parts):parts
+ incoming=[]
+ finishPart();note(append?parts.length+'部位を追加しました':parts.length+'部位に入れ替えました')
 }
 async function importToken(){
  incoming=[]
- modal('コマの読み込み','<p class="sub">ココフォリア用のコマデータで全部位を上書きします。</p>'+pasteButton('token')+'<textarea id="token" rows="2" placeholder="ここに直接貼り付けもできます" oninput="previewToken()"></textarea><div id="checkParts"></div>')
+ modal('コマの読み込み','<p class="sub">「入れ替え」は現在の部位をすべて置き換えます。「追加」は一覧の末尾に加えます。</p>'+pasteButton('token')+'<textarea id="token" rows="2" placeholder="ここに直接貼り付けもできます" oninput="previewToken()"></textarea><div id="checkParts"></div>')
  await pasteField('token')
 }
-function second(){return '<div class="row"><h2>敵の部位</h2>'+btn('一括入力','bulk()','text')+'</div>'+btn('コマをクリップボードから読み込む','importToken()','full gap accent','style="white-space:normal;font-size:14px"')+'<small>コマを読み込むと現在の部位をすべて上書きします。</small><div class="part sub"><span>順</span><span>部位名</span><span>防護点</span></div>'+s.parts.map((p,i)=>'<div class="part" style="'+(p.off||p.dead?'opacity:.48':'')+'"><span class="accent">'+(p.dead?'撃':p.off?'除':i+1)+'</span><input aria-label="部位名" value="'+esc(p.n)+'" oninput="s.parts['+i+'].n=this.value;reset();save()"><input type="number" aria-label="防護点" value="'+esc(p.b)+'" oninput="s.parts['+i+'].b=Number(this.value);save()">'+btn('↑','move('+i+','+(i-1)+')','mini',!i?'disabled':'')+btn('↓','move('+i+','+(i+1)+')','mini',i===s.parts.length-1?'disabled':'')+btn('⋯','editPart('+i+')','mini')+'</div>').join('')+btn('＋ 部位を追加','s.parts.push(part());reset();render();focusLast()','text')+'<p class="sub">上から順に出目を割り当てます。各行の「⋯」から複製・除外・削除ができます。</p>'}
+function second(){return '<div class="row"><h2>敵の部位</h2>'+btn('一括入力','bulk()','text')+'</div>'+btn('コマをクリップボードから読み込む','importToken()','full gap accent','style="white-space:normal;font-size:14px"')+'<small>読み込み後に「入れ替え」か「追加」を選べます。</small><div class="part sub"><span>順</span><span>部位名</span><span>防護点</span></div>'+s.parts.map((p,i)=>'<div class="part" style="'+(p.off||p.dead?'opacity:.48':'')+'"><span class="accent">'+(p.dead?'撃':p.off?'除':i+1)+'</span><input aria-label="部位名" value="'+esc(p.n)+'" oninput="s.parts['+i+'].n=this.value;reset();save()"><input type="number" aria-label="防護点" value="'+esc(p.b)+'" oninput="s.parts['+i+'].b=Number(this.value);save()">'+btn('↑','move('+i+','+(i-1)+')','mini',!i?'disabled':'')+btn('↓','move('+i+','+(i+1)+')','mini',i===s.parts.length-1?'disabled':'')+btn('⋯','editPart('+i+')','mini')+'</div>').join('')+btn('＋ 部位を追加','s.parts.push(part());reset();render();focusLast()','text')+'<p class="sub">上から順に出目を割り当てます。各行の「⋯」から複製・除外・削除ができます。</p>'}
 function focusLast(){let a=document.querySelectorAll('.part input[aria-label="部位名"]');a[a.length-1].focus()}
 function copyBtn(t,label='コピー',cl=''){return btn(label,'copyText('+ (copies.push(t)-1)+')',cl,'aria-label="'+label+'"')}
 async function copyText(i){
