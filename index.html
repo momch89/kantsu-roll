@@ -225,8 +225,14 @@ async function importToken(){
  modal('コマの読み込み','<p class="sub">「入れ替え」は現在の部位をすべて置き換えます。「追加」は一覧の末尾に加えます。</p>'+pasteButton('token')+'<textarea id="token" rows="2" placeholder="ここに直接貼り付けもできます" oninput="previewToken()"></textarea><div id="checkParts"></div>')
  await pasteField('token')
 }
-function second(){return '<div class="row"><h2>敵の部位</h2>'+btn('一括入力','bulk()','text')+'</div>'+btn('コマをクリップボードから読み込む','importToken()','full gap accent','style="white-space:normal;font-size:14px"')+'<small>読み込み後に「入れ替え」か「追加」を選べます。</small><div class="part sub"><span>順</span><span>部位名</span><span>防護点</span></div>'+s.parts.map((p,i)=>'<div class="part" style="'+(p.off||p.dead?'opacity:.48':'')+'"><span class="accent">'+(p.dead?'撃':p.off?'除':i+1)+'</span><input aria-label="部位名" value="'+esc(p.n)+'" oninput="s.parts['+i+'].n=this.value;reset();save()"><input type="number" aria-label="防護点" value="'+esc(p.b)+'" oninput="s.parts['+i+'].b=Number(this.value);save()">'+btn('↑','move('+i+','+(i-1)+')','mini',!i?'disabled':'')+btn('↓','move('+i+','+(i+1)+')','mini',i===s.parts.length-1?'disabled':'')+btn('⋯','editPart('+i+')','mini')+'</div>').join('')+btn('＋ 部位を追加','s.parts.push(part());reset();render();focusLast()','text')+'<p class="sub">上から順に出目を割り当てます。各行の「⋯」から複製・除外・削除ができます。</p>'}
-function focusLast(){let a=document.querySelectorAll('.part input[aria-label="部位名"]');a[a.length-1].focus()}
+function second(){return '<div class="row"><h2>敵の部位</h2>'+btn('一括入力','bulk()','text')+'</div>'+btn('コマをクリップボードから読み込む','importToken()','full gap accent','style="white-space:normal;font-size:14px"')+'<small>読み込み後に「入れ替え」か「追加」を選べます。</small><div class="part sub"><span>順</span><span>部位名</span><span>防護点</span></div>'+s.parts.map((p,i)=>'<div class="part" style="'+(p.off||p.dead?'opacity:.48':'')+'"><span class="accent">'+(p.dead?'撃':p.off?'除':i+1)+'</span><input aria-label="部位名" value="'+esc(p.n)+'" oninput="s.parts['+i+'].n=this.value;reset();save()"><input type="number" aria-label="防護点" value="'+esc(p.b)+'" oninput="s.parts['+i+'].b=Number(this.value);save()">'+btn('↑','move('+i+','+(i-1)+')','mini',!i?'disabled':'')+btn('↓','move('+i+','+(i+1)+')','mini',i===s.parts.length-1?'disabled':'')+btn('⋯','editPart('+i+')','mini')+'</div>').join('')+btn('＋ 部位を追加','addPart()','text')+'<p class="sub">上から順に出目を割り当てます。各行の「⋯」から複製・除外・削除ができます。</p>'}
+function addPart(){
+ s.parts.push(part())
+ reset()
+ render()
+ const inputs=document.querySelectorAll('.part input[aria-label="部位名"]')
+ inputs[inputs.length-1].focus()
+}
 function copyBtn(t,label='コピー',cl=''){return btn(label,'copyText('+ (copies.push(t)-1)+')',cl,'aria-label="'+label+'"')}
 async function copyText(i){
  let t=copies[i]
@@ -288,20 +294,33 @@ function partFamily(name){
  const stem=n.replace(/(?:\s*[-_・]?\s*(?:\([A-Za-z]\)|\[\d+\]|\[[A-Za-z]\]|\(\d+\)|\d+|(?<![A-Za-z])[A-Za-z]))$/u,'').trim()
  return stem||n
 }
-function resultText(rows){
- const lines=new Map()
- for(const {p,hands} of rows){
-  if(!hands.length)continue
-  const family=s.familyLines?partFamily(p.n):''
-  if(!lines.has(family))lines.set(family,[])
-  const hand=hands.length===2?'両手':hands[0]===0?'右手':'左手'
-  lines.get(family).push(p.n+(dual()?'（'+hand+'）':''))
+function compactParts(parts){
+ const groups=new Map()
+ for(const name of parts){
+  const family=partFamily(name)
+  if(!groups.has(family))groups.set(family,[])
+  groups.get(family).push(name)
  }
- return [...lines.values()].map(line=>line.join(',')).join('\n')||'なし'
+ return [...groups].map(([family,names])=>{
+  const codes=names.map(name=>name.normalize('NFKC').trim().slice(family.length).match(/[a-z]|\d+/i)?.[0])
+  if(codes.some(x=>!x)||new Set(codes).size!==codes.length)return names.join(',')
+  return family+codes.join(codes.some(x=>/\d/.test(x))?',':'')
+ }).join('\n')
+}
+function resultText(rows){
+ const hits=rows.filter(row=>row.hands.length)
+ if(!hits.length)return 'なし'
+ if(!dual()){
+  const names=hits.map(row=>row.p.n)
+  return s.familyLines?compactParts(names):names.join(',')
+ }
+ const sections=[[],[],[]]
+ for(const {p,hands} of hits)sections[hands.length===2?0:hands[0]+1].push(p.n)
+ return sections.map((parts,i)=>parts.length?['2hit','右hit','左hit'][i]+'\n'+compactParts(parts):'').filter(Boolean).join('\n\n')
 }
 function result(rows){
  const names=resultText(rows)
- const lineOption='<label class="item">'+check(s.familyLines,'s.familyLines=this.checked;render()','同名部位ごとに改行')+'<span class="grow">同名部位ごとに改行</span></label>'
+ const lineOption=dual()?'':'<label class="item">'+check(s.familyLines,'s.familyLines=this.checked;render()','同名部位ごとに改行')+'<span class="grow">同名部位ごとに改行</span></label>'
  const labels=dual()?['右手','左手']:['対象']
  const undo=Object.keys(s.manual||{}).length?btn(s.log.trim()?'判定結果に戻す':'手動選択をリセット','undoManual()','text'):''
  const list=rows.map(({p,id,dice,hands})=>{
