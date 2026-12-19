@@ -121,7 +121,7 @@ function formula(left=false){
 }
 function fields(specific,l){
  const suffix=l?'2':''
- const prefix=w.left&&w.mode===1?(l?'左手の':'右手の'):''
+ const prefix=w.left&&w.mode===1?(l?'2回目の':'1回目の'):''
  return specific?'<label>'+prefix+'武器固有追加D<input type="text" placeholder="0" class="block" value="'+esc(w['d'+suffix])+'" oninput="w.d'+suffix+'=this.value;refresh()"></label>':
  '<label>'+prefix+'基本の威力表<input class="block" value="'+esc(w['k'+suffix])+'" oninput="w.k'+suffix+'=this.value;refresh()"></label>'
 }
@@ -131,7 +131,7 @@ function weaponFields(){
 }
 function refresh(){save();$('#preview').textContent=formula()+(w.left&&w.mode===1?' ／ '+formula(true):'')}
 function first(){
- return ['キャラクター','武器'].map((name,i)=>'<div class="row gap"><h2>'+name+'</h2><div class="row">'+(i?btn('コピー','manage(false,true,true)','text'):btn('削除','deleteCharacter()','text warn'))+btn('＋ 登録','manage('+!i+',true)','text')+'</div></div><div class="row">'+(i?pick(c.weapons,c.wi,'c.wi=+this.value;reset();render()'):pick(s.chars,s.ci,'s.ci=+this.value;reset();render()'))+btn('編集','manage('+!i+',false)')+'</div>').join('')+'<hr>ダメージ種別'+segments(['物理','魔法'],+!!w.magic,i=>'switchKind('+!!i+')')+'<div class="block">処理方法</div>'+segments(modes,w.mode,i=>'w.mode='+i+';reset();render()')+(w.mode===1?'<label class="item">'+check(!w.left,'w.left=!this.checked;render()','左右共通')+'<span class="grow">左右で同じ式を使う</span></label>':'')+weaponFields()+'<div class="command"><small>使用する式</small><code class="accent" id="preview"></code></div><small class="block">変更はこのブラウザに自動保存されます。</small>'
+ return ['キャラクター','武器'].map((name,i)=>'<div class="row gap"><h2>'+name+'</h2><div class="row">'+(i?btn('コピー','manage(false,true,true)','text'):btn('削除','deleteCharacter()','text warn'))+btn('＋ 登録','manage('+!i+',true)','text')+'</div></div><div class="row">'+(i?pick(c.weapons,c.wi,'c.wi=+this.value;reset();render()'):pick(s.chars,s.ci,'s.ci=+this.value;reset();render()'))+btn('編集','manage('+!i+',false)')+'</div>').join('')+'<hr>ダメージ種別'+segments(['物理','魔法'],+!!w.magic,i=>'switchKind('+!!i+')')+'<div class="block">処理方法</div>'+segments(modes,w.mode,i=>'w.mode='+i+';reset();render()')+(w.mode===1?'<label class="item">'+check(!w.left,'w.left=!this.checked;render()','1回目と2回目で同じ式を使う')+'<span class="grow">1回目と2回目で同じ式を使う</span></label>':'')+weaponFields()+'<div class="command"><small>使用する式</small><code class="accent" id="preview"></code></div><small class="block">変更はこのブラウザに自動保存されます。</small>'
 }
 function pasteButton(id){return btn('クリップボードから貼り付け',"pasteField('"+id+"')",'clip')}
 async function pasteField(id){
@@ -286,7 +286,7 @@ function targetRow(p,i){
 }
 function third(){
  const list=randomParts(),n=list.length,cmd=(dual()?'x2 ':'')+n+'B6<4'
- return '<div class="row gap"><h2>確定巻き込み</h2><span class="accent">'+(active().length-n)+'件選択</span></div>'+s.parts.map(targetRow).join('')+(n?'<p class="sub">判定順　'+esc(list.map(p=>p.n).join(' → '))+'</p><div class="command"><code>'+esc(cmd)+'</code>'+copyBtn(cmd)+'</div><div class="row gap"><label for="log">判定結果を貼り付け（nB6&lt;4 / nD6）</label>'+btn('消去','reset();render()','text')+'</div>'+pasteButton('log')+'<textarea id="log" rows="'+(dual()?5:3)+'" placeholder="'+(dual()?'#1 右手、#2 左手の順に2回分':'判定ログまたは出目の列')+'" oninput="s.log=this.value;s.subtract=!w.magic;s.manual={};s.adjust={};s.effects={};s.split={};save();validate()">'+esc(s.log)+'</textarea><small id="status"></small>':'<p>'+(active().length?'全員が確定対象です。判定なしで結果へ進めます。':s.parts.some(p=>p.dead&&!p.off)?'生存している部位がありません。':'②で部位を追加してください。')+'</p>')
+ return '<div class="row gap"><h2>確定巻き込み</h2><span class="accent">'+(active().length-n)+'件選択</span></div>'+s.parts.map(targetRow).join('')+(n?'<p class="sub">判定順　'+esc(list.map(p=>p.n).join(' → '))+'</p><div class="command"><code>'+esc(cmd)+'</code>'+copyBtn(cmd)+'</div><div class="row gap"><label for="log">判定結果を貼り付け（nB6&lt;4 / nD6）</label>'+btn('消去','reset();render()','text')+'</div>'+pasteButton('log')+'<textarea id="log" rows="'+(dual()?5:3)+'" placeholder="'+(dual()?'1回目、2回目の順に貼り付け':'判定ログまたは出目の列')+'" oninput="s.log=this.value;s.subtract=!w.magic;s.manual={};s.adjust={};s.effects={};s.split={};save();validate()">'+esc(s.log)+'</textarea><small id="status"></small>':'<p>'+(active().length?'全員が確定対象です。判定なしで結果へ進めます。':s.parts.some(p=>p.dead&&!p.off)?'生存している部位がありません。':'②で部位を追加してください。')+'</p>')
 }
 function validate(){if($('#status'))$('#status').textContent=s.log.trim()?(parseLog().error||'判定結果を読み取りました') :'空欄のまま進むと、④で手動選択できます。'}
 function partFamily(name){
@@ -316,12 +316,12 @@ function resultText(rows){
  }
  const sections=[[],[],[]]
  for(const {p,hands} of hits)sections[hands.length===2?0:hands[0]+1].push(p.n)
- return sections.map((parts,i)=>parts.length?['2hit','右hit','左hit'][i]+'\n'+compactParts(parts):'').filter(Boolean).join('\n\n')
+ return sections.map((parts,i)=>parts.length?['2hit','1回目','2回目'][i]+'\n'+compactParts(parts):'').filter(Boolean).join('\n\n')
 }
 function result(rows){
  const names=resultText(rows)
  const lineOption=dual()?'':'<label class="item">'+check(s.familyLines,'s.familyLines=this.checked;render()','同名部位ごとに改行')+'<span class="grow">同名部位ごとに改行</span></label>'
- const labels=dual()?['右手','左手']:['対象']
+ const labels=dual()?['1回目','2回目']:['対象']
  const undo=Object.keys(s.manual||{}).length?btn(s.log.trim()?'判定結果に戻す':'手動選択をリセット','undoManual()','text'):''
  const list=rows.map(({p,id,dice,hands})=>{
   const cells=dice.map((x,j)=>'<label class="pickCell">'+check(hands.includes(j),'setManual('+id+','+j+',this.checked)',p.n+' '+labels[j])+(x===null?'':x||'確定')+'</label>')
@@ -373,7 +373,7 @@ function joinRoll(idx,choice){
  const hits=joins[idx]
  const options=[...new Map(hits.map(hit=>[hit.values.join(','),hit])).values()]
  if(options.length>1&&choice===undefined){
-  modal('戻すときの補正','<p>補正が異なります。全体に使う値を選んでください。</p>'+options.map((hit,j)=>btn(esc(hit.name)+(hit.hand?' 左手':' 右手')+'　#'+hit.values[0]+' $+'+hit.values[1],'joinRoll('+idx+','+j+')','full gap','style="white-space:normal"')).join(''))
+  modal('戻すときの補正','<p>補正が異なります。全体に使う値を選んでください。</p>'+options.map((hit,j)=>btn(esc(hit.name)+(hit.hand?' 2回目':' 1回目')+'　#'+hit.values[0]+' $+'+hit.values[1],'joinRoll('+idx+','+j+')','full gap','style="white-space:normal"')).join(''))
   return
  }
  if(choice!==undefined)pop.close()
@@ -405,7 +405,7 @@ function damage(rows){ const group=Number((w.mode===2?s.boltGroup:s.group)||0)
  for(const {p} of targets)if(!order.has(partFamily(p.n)))order.set(partFamily(p.n),order.size)
  for(const {p,id,hands,max} of targets){
  const a=s.adjust[id]||{hits:max,hand:hands[0]},h=a.hits
- let handText=dual()&&h===1?(max===2?'<div>'+[0,1].map(j=>btn(['右','左'][j],'adjust('+id+',null,'+j+')','mini '+(j===a.hand?'lit':''))).join('')+'</div>':'<small> '+(a.hand?'左手':'右手')+'</small>'):''
+ let handText=dual()&&h===1?(max===2?'<div>'+[0,1].map(j=>btn(['1回目','2回目'][j],'adjust('+id+',null,'+j+')','mini '+(j===a.hand?'lit':''))).join('')+'</div>':'<small> '+(a.hand?'2回目':'1回目')+'</small>'):''
  html+='<div class="item hit"><div>'+esc(p.n)+handText+'</div><label>'+check(!h,'adjust('+id+',this.checked?0:'+ (a.last||max)+')',p.n+' 回避')+'</label><div class="row">'+btn('↑','adjust('+id+','+(h+1)+')','mini',h===max?'disabled':'')+'<span>'+h+' hit</span>'+btn('↓','adjust('+id+','+(h-1)+')','mini',!h?'disabled':'')+'</div></div>'
  if(!h)continue
  for(let j=0;j<h;j++){
@@ -453,7 +453,7 @@ function damage(rows){ const group=Number((w.mode===2?s.boltGroup:s.group)||0)
  const expr=ray?fixed:base
  const cmd=(batch.length>1?'x'+batch.length+' ':'')+expr+(s.subtract&&b?(b>0?'-':'+')+Math.abs(b):'')+(kill?'#'+kill:'')+(ray?'$+'+ray:'')
  const first=batch[0]
- const handName=dual()&&batch.every(hit=>hit.hand===first.hand)?(first.hand?'左手':'右手'):''
+ const handName=dual()&&batch.every(hit=>hit.hand===first.hand)?(first.hand?'2回目':'1回目'):''
  const target=(w.chatName||w.name)+'\n'+(handName?handName+'／':'')+'対象：'+tally.map(({n,count})=>n+'×'+count).join('、')
  const out=cmd+'\n'+target;all.push(out)
  const mixed=batch.some(hit=>hit.def!==batch[0].def)
